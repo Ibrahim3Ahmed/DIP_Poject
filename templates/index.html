@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PixelForge Lab — Digital Image Processing Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <!-- Top Navigation Bar (58px) -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="11" height="11" rx="3" fill="#d97706"/>
+          <rect x="15" y="2" width="11" height="11" rx="3" fill="#38bdf8" fill-opacity="0.85"/>
+          <rect x="2" y="15" width="11" height="11" rx="3" fill="#38bdf8" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1.4"/>
+          <rect x="15" y="15" width="11" height="11" rx="3" fill="#d97706" fill-opacity="0.28" stroke="#f59e0b" stroke-width="1.4"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">PixelForge Lab</span>
+        <span class="brand-sub">DIP Workstation</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="segmented-control" role="group" aria-label="View mode">
+        <button type="button" id="viewDualBtn" class="seg-btn active" data-view="dual">Dual Cards</button>
+        <button type="button" id="viewSplitBtn" class="seg-btn" data-view="split">Split Curtain</button>
+      </div>
+
+      <div class="topbar-divider" aria-hidden="true"></div>
+
+      <div class="quick-actions">
+        <button type="button" id="addNoiseBtn" class="ghost-btn accent-subtle" title="Inject 5% Salt &amp; Pepper noise">+ Add Noise</button>
+        <button type="button" id="undoBtn" class="ghost-btn" title="Undo last step (Ctrl+Z)" disabled>Undo <kbd>Ctrl+Z</kbd></button>
+        <button type="button" id="resetBtn" class="ghost-btn" title="Reset to original image">Reset</button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="telemetry-pill" title="Last round-trip execution time">
+        <span class="tele-dot"></span>
+        <span id="execTimer">-- ms</span>
+      </div>
+      <div class="telemetry-pill mono" id="dimBadge">-- &times; -- px</div>
+      <button type="button" id="codeDrawerToggle" class="code-toggle-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="16 18 22 12 16 6"></polyline>
+          <polyline points="8 6 2 12 8 18"></polyline>
+        </svg>
+        <span>Source Code</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Vertical Scrolling Studio -->
+  <main class="studio-main">
+    <!-- Upper 3-Card Bento Command Row -->
+    <section class="bento-row" aria-label="Controls and Diagnostics">
+      <!-- Bento Card 1: Image Source & Smart Diagnostics -->
+      <article class="bento-card card-source">
+        <div class="card-head">
+          <h2 class="card-title">1. Image Source</h2>
+          <span class="card-tag" id="sourceModeTag">Sample</span>
+        </div>
+
+        <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="Upload or drop an image">
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <div class="dropzone-copy">
+            <strong>Drop PNG / JPG here</strong>
+            <span>or click to browse local file</span>
+          </div>
+        </div>
+
+        <div class="sample-pills" role="group" aria-label="Built-in sample photos">
+          <button type="button" class="sample-pill active" data-sample="architecture.jpg" data-label="Architecture">Architecture</button>
+          <button type="button" class="sample-pill" data-sample="mountain.jpg" data-label="Mountain">Mountain</button>
+          <button type="button" class="sample-pill" data-sample="night_street.jpg" data-label="Night Street">Night Street</button>
+          <button type="button" class="sample-pill" data-sample="leaf_macro.jpg" data-label="Leaf Macro">Leaf Macro</button>
+        </div>
+
+        <div class="diagnostics-box">
+          <div class="diag-header">
+            <span class="diag-label">Smart Diagnostics</span>
+            <span id="diagStatus" class="diag-status">Analyzing...</span>
+          </div>
+          <div id="diagChips" class="diag-chips"></div>
+        </div>
+      </article>
+
+      <!-- Bento Card 2: Filter Workbench -->
+      <article class="bento-card card-workbench">
+        <div class="card-head">
+          <h2 class="card-title">2. Filter Workbench</h2>
+          <span class="card-tag mono" id="activeGoalTag">sobel</span>
+        </div>
+
+        <div class="tab-bar" role="tablist" aria-label="Filter categories">
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tone">Tone &amp; Color</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="denoise">Denoise &amp; Blur</button>
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="edges">Edges &amp; Detail</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="freqseg">Freq &amp; Seg</button>
+        </div>
+
+        <div id="filterGrid" class="filter-grid" role="tabpanel">
+          <!-- Populated dynamically by static/app.js -->
+        </div>
+      </article>
+
+      <!-- Bento Card 3: Parameter Tuning & Execution -->
+      <article class="bento-card card-tuning">
+        <div class="card-head">
+          <h2 class="card-title">3. Tuning &amp; Execute</h2>
+          <span class="card-tag" id="selectedCategoryTag">Edges &amp; Detail</span>
+        </div>
+
+        <div class="selected-summary">
+          <div id="selectedFilterName" class="summary-name">Sobel Edge Detection</div>
+          <p id="selectedFilterDesc" class="summary-desc">3x3 Gx/Gy gradient convolution normalized to highlight directional edges.</p>
+        </div>
+
+        <div id="sliderBlock" class="slider-block">
+          <div class="slider-head">
+            <label for="paramSlider" id="paramLabel">Parameter</label>
+            <span id="paramValue" class="param-readout mono">--</span>
+          </div>
+          <input type="range" id="paramSlider" class="cobalt-slider" min="0" max="255" step="1" value="128">
+          <div class="slider-bounds">
+            <span id="paramMin" class="mono">0</span>
+            <span id="paramMax" class="mono">255</span>
+          </div>
+        </div>
+
+        <div id="noParamNote" class="no-param-note hidden">
+          <span>Automatic kernel / LUT operation — no tunable scalar required.</span>
+        </div>
+
+        <div class="execute-footer">
+          <label class="chain-toggle" for="chainToggle">
+            <input type="checkbox" id="chainToggle">
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            <span class="toggle-label">Chain on previous result</span>
+          </label>
+
+          <button type="button" id="applyBtn" class="apply-btn">
+            <span class="apply-btn-text">Apply Filter</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+          </button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Pipeline Breadcrumbs (appears when steps are applied) -->
+    <section id="breadcrumbsBar" class="breadcrumbs-bar hidden" aria-label="Processing pipeline history">
+      <span class="bc-prefix">Pipeline:</span>
+      <div id="breadcrumbsList" class="bc-list"></div>
+    </section>
+
+    <!-- Centered Dual Image Stage -->
+    <section id="dualStage" class="dual-stage" aria-label="Original and Processed Images">
+      <!-- Original Card -->
+      <article class="stage-card">
+        <div class="stage-card-head">
+          <div class="stage-label-group">
+            <span class="stage-badge orig">ORIGINAL</span>
+            <span id="origMeta" class="stage-meta mono">RGB</span>
+          </div>
+          <button type="button" class="hist-toggle-btn" data-hist-target="orig" aria-expanded="false">Histogram</button>
+        </div>
+
+        <div class="image-frame" id="origFrame">
+          <img id="origImg" alt="Original input image" draggable="false">
+        </div>
+
+        <div id="origHistPanel" class="hist-panel hidden">
+          <div class="hist-panel-head">
+            <span>Intensity (0&ndash;255)</span>
+            <div class="hist-mode-switch">
+              <button type="button" class="hist-mode-btn active" data-hist-mode="rgb">RGB</button>
+              <button type="button" class="hist-mode-btn" data-hist-mode="luma">Luma</button>
+            </div>
+          </div>
+          <canvas id="origHistCanvas" width="380" height="86"></canvas>
+        </div>
+      </article>
+
+      <!-- Processed Result Card -->
+      <article class="stage-card">
+        <div class="stage-card-head">
+          <div class="stage-label-group">
+            <span class="stage-badge proc" id="procBadge">PROCESSED RESULT</span>
+            <span id="procMeta" class="stage-meta mono">Ready</span>
+          </div>
+          <button type="button" class="hist-toggle-btn" data-hist-target="proc" aria-expanded="false">Histogram</button>
+        </div>
+
+        <div class="image-frame" id="procFrame">
+          <img id="procImg" alt="Processed output image" draggable="false">
+          <div id="scanlineOverlay" class="scanline-overlay hidden" aria-hidden="true">
+            <div class="scanline-beam"></div>
+            <span class="scanline-status">PROCESSING...</span>
+          </div>
+        </div>
+
+        <div id="procHistPanel" class="hist-panel hidden">
+          <div class="hist-panel-head">
+            <span>Intensity (0&ndash;255)</span>
+            <div class="hist-mode-switch">
+              <button type="button" class="hist-mode-btn active" data-hist-mode="rgb">RGB</button>
+              <button type="button" class="hist-mode-btn" data-hist-mode="luma">Luma</button>
+            </div>
+          </div>
+          <canvas id="procHistCanvas" width="380" height="86"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- Split Curtain Stage (Alternative View Mode) -->
+    <section id="splitStage" class="split-stage hidden" aria-label="Split comparison view">
+      <article class="split-card">
+        <div class="stage-card-head">
+          <div class="stage-label-group">
+            <span class="stage-badge orig">SPLIT CURTAIN</span>
+            <span id="splitMeta" class="stage-meta mono">50% Divider</span>
+          </div>
+          <span class="split-hint">Drag divider or use &larr; / &rarr; keys</span>
+        </div>
+
+        <div class="split-viewport" id="splitViewport">
+          <img id="splitOrigImg" class="split-layer split-base" alt="Original comparison layer" draggable="false">
+          <img id="splitProcImg" class="split-layer split-top" alt="Processed comparison layer" draggable="false">
+          <span class="curtain-badge left">BEFORE</span>
+          <span class="curtain-badge right">AFTER</span>
+          <div id="splitDivider" class="split-divider" tabindex="0" role="slider" aria-label="Comparison split position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <div class="split-handle" aria-hidden="true">&harr;</div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Centered Inspection, Loupe, Peek & Export Toolbar -->
+    <section class="stage-toolbar" aria-label="Inspection and export tools">
+      <div class="loupe-readout" id="loupeBox">
+        <span class="loupe-swatch" id="loupeSwatch"></span>
+        <span class="loupe-coords mono" id="loupeCoords">X: --, Y: --</span>
+        <span class="loupe-rgb mono" id="loupeRgb">RGB(--, --, --)</span>
+      </div>
+
+      <div class="toolbar-actions">
+        <div class="zoom-group" role="group" aria-label="Synchronized zoom controls">
+          <button type="button" id="zoomOutBtn" class="tool-btn" title="Zoom out">&minus;</button>
+          <button type="button" id="zoomFitBtn" class="tool-btn mono" title="Reset zoom and pan to Fit">Fit (100%)</button>
+          <button type="button" id="zoomInBtn" class="tool-btn" title="Zoom in">+</button>
+        </div>
+
+        <button type="button" id="peekBtn" class="tool-btn" title="Hold Spacebar or press to peek Original">
+          <span>Hold to Peek</span>
+          <kbd>Space</kbd>
+        </button>
+
+        <button type="button" id="downloadBtn" class="tool-btn primary-outline">Download PNG</button>
+        <button type="button" id="exportReportBtn" class="tool-btn copper-solid">Export Report</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-over Python Source Code Drawer -->
+  <aside id="codeDrawer" class="code-drawer" aria-hidden="true" aria-label="Python Algorithm Source Code">
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <span class="drawer-eyebrow">filters.py &middot; Grounded Section Code</span>
+          <h3 id="drawerFuncTitle" class="drawer-title mono">sobel_edge_detection()</h3>
+        </div>
+        <div class="drawer-head-actions">
+          <button type="button" id="copyCodeBtn" class="ghost-btn">Copy</button>
+          <button type="button" id="closeDrawerBtn" class="ghost-btn" aria-label="Close source drawer">&times;</button>
+        </div>
+      </div>
+      <pre class="drawer-code"><code id="drawerCodeBody"># Apply any filter to inspect its live Python implementation.</code></pre>
+    </div>
+  </aside>
+
+  <!-- Hidden canvases for pixel reading & report export -->
+  <canvas id="origBufferCanvas" hidden></canvas>
+  <canvas id="procBufferCanvas" hidden></canvas>
+
+  <!-- Non-blocking toast message -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
